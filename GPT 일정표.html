@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교사용 일정 달력</title>
+
+<style>
+body{font-family:sans-serif;margin:0;padding:10px;background:#f5f5f5}
+h2{margin:5px 0}
+.top,.form{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+button,input,select{padding:6px}
+.calendar{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:5px
+}
+.day{
+  background:#fff;
+  min-height:100px;
+  padding:5px;
+  border-radius:8px;
+  overflow:auto
+}
+.num{font-weight:bold}
+.event{
+  font-size:12px;
+  margin-top:4px;
+  padding:2px;
+  border-radius:4px;
+  background:#dbeafe
+}
+.done{text-decoration:line-through;opacity:.5}
+.holiday{background:#fee2e2}
+</style>
+</head>
+
+<body>
+
+<h2>교사용 일정 달력</h2>
+
+<div class="top">
+  <button onclick="change(-1)">◀</button>
+  <div id="title"></div>
+  <button onclick="change(1)">▶</button>
+
+  <select id="mode" onchange="render()">
+    <option value="month">월</option>
+    <option value="week">주</option>
+    <option value="day">일</option>
+  </select>
+</div>
+
+<div class="form">
+  <input type="text" id="txt" placeholder="일정">
+  <input type="date" id="start">
+  <input type="date" id="end">
+  <label><input type="checkbox" id="holiday">휴일</label>
+  <button onclick="addEvent()">추가</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<script>
+let today=new Date()
+let events=JSON.parse(localStorage.getItem("events")||"[]")
+
+function save(){
+  localStorage.setItem("events",JSON.stringify(events))
+}
+
+function addEvent(){
+  const txt=document.getElementById("txt").value
+  const start=document.getElementById("start").value
+  const end=document.getElementById("end").value||start
+  const holiday=document.getElementById("holiday").checked
+
+  if(!txt||!start)return
+
+  events.push({
+    id:Date.now(),
+    txt,start,end,
+    holiday,
+    done:false
+  })
+
+  save()
+  render()
+}
+
+function change(v){
+  const mode=document.getElementById("mode").value
+
+  if(mode==="month") today.setMonth(today.getMonth()+v)
+  else today.setDate(today.getDate()+(mode==="week"?7:1)*v)
+
+  render()
+}
+
+function render(){
+  const cal=document.getElementById("calendar")
+  cal.innerHTML=""
+
+  const mode=document.getElementById("mode").value
+  const y=today.getFullYear()
+  const m=today.getMonth()
+
+  document.getElementById("title").innerText=
+    `${y}년 ${m+1}월`
+
+  let dates=[]
+
+  if(mode==="month"){
+    let last=new Date(y,m+1,0).getDate()
+    for(let i=1;i<=last;i++){
+      dates.push(new Date(y,m,i))
+    }
+  }
+
+  if(mode==="week"){
+    let s=new Date(today)
+    s.setDate(today.getDate()-today.getDay())
+    for(let i=0;i<7;i++){
+      let d=new Date(s)
+      d.setDate(s.getDate()+i)
+      dates.push(d)
+    }
+  }
+
+  if(mode==="day"){
+    dates=[new Date(today)]
+  }
+
+  cal.style.gridTemplateColumns=
+    mode==="day"?"1fr":
+    mode==="week"?"repeat(7,1fr)":
+    "repeat(7,1fr)"
+
+  dates.forEach(d=>{
+    const ds=d.toISOString().split("T")[0]
+
+    const div=document.createElement("div")
+    div.className="day"
+
+    div.innerHTML=`<div class=num>${d.getDate()}</div>`
+
+    events.forEach(e=>{
+      if(ds>=e.start&&ds<=e.end){
+
+        const item=document.createElement("div")
+        item.className="event"+(e.done?" done":"")
+        if(e.holiday)item.classList.add("holiday")
+
+        item.innerHTML=`
+          <input type="checkbox" ${e.done?"checked":""}>
+          ${e.txt}
+        `
+
+        item.querySelector("input").onchange=(ev)=>{
+          e.done=ev.target.checked
+          save()
+          render()
+        }
+
+        div.appendChild(item)
+      }
+    })
+
+    cal.appendChild(div)
+  })
+}
+
+render()
+</script>
+
+</body>
+</html>
